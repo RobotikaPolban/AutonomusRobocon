@@ -15,6 +15,7 @@ jetson/               Program Jetson
   vision.py/geometry.py   RealSense + YOLO + jarak/offset/yaw kotak
   settings.py         pengaturan JSON (settings.json)
   static/index.html   UI
+model/                Tempat simpan file model YOLO (default: best.pt, di-ignore Git)
 tools/fake_due.py     Due tiruan (pty) untuk uji UI tanpa hardware
 ```
 
@@ -24,6 +25,7 @@ tools/fake_due.py     Due tiruan (pty) untuk uji UI tanpa hardware
 3. Pilih board **Arduino Due (Programming Port)** (atau Native USB Port), pilih Port COM yang sesuai, lalu klik **Upload**. Link komunikasi ke Jetson/PC mendukung **Native USB Port** maupun **Programming Port** secara otomatis.
 
 ## Jetson
+Simpan file model YOLO Anda di folder `model/` dengan nama `best.pt` (`model/best.pt`) — isi folder ini di-ignore oleh Git, jadi salin manual ke Jetson (mis. via `scp`).
 ```
 pip install -r requirements.txt
 python -m jetson.app --due-port /dev/ttyACM0
