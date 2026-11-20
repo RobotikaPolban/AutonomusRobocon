@@ -1,6 +1,6 @@
 """Server web robot: stream kamera, kontrol, konfigurasi roda, pengaturan kecepatan, lengan.
 
-Jalankan:  python -m jetson.app --due-port /dev/ttyACM0 --model /home/nvidia/best.pt
+Jalankan:  python -m jetson.app --due-port /dev/ttyACM0 --model model/best.pt
 Buka dari laptop: http://<ip-jetson>:8000
 """
 import argparse
@@ -178,7 +178,7 @@ def main():
     ap = argparse.ArgumentParser(description="Server web robot Robocon")
     ap.add_argument("--due-port", default="/dev/ttyACM0")
     ap.add_argument("--no-due", action="store_true", help="jalan tanpa Arduino Due (hanya kamera/UI)")
-    ap.add_argument("--model", default="/home/nvidia/best.pt")
+    ap.add_argument("--model", default=os.path.abspath(os.path.join(HERE, "..", "model", "best.pt")))
     ap.add_argument("--target-class", default="BoxRobocon")
     ap.add_argument("--conf", type=float, default=0.5)
     ap.add_argument("--no-vision", action="store_true", help="jalan tanpa kamera/YOLO")

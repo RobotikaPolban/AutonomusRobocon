@@ -26,6 +26,15 @@ env/
 .env
 .env.*
 
+# Model weights
+model/
+models/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.weights
+
 # IDE & OS
 .vscode/
 .idea/

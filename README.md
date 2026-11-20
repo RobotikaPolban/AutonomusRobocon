@@ -26,7 +26,8 @@ tools/fake_due.py     Due tiruan (pty) untuk uji UI tanpa hardware
 ## Jetson
 ```
 pip install -r requirements.txt
-python -m jetson.app --due-port /dev/ttyACM0 --model /home/nvidia/best.pt
+python -m jetson.app --due-port /dev/ttyACM0
+# (default model: model/best.pt — gunakan --model <path> bila lokasi berbeda)
 # buka http://<ip-jetson>:8000 dari laptop
 ```
 Opsi: `--no-vision` (tanpa kamera), `--no-due` (tanpa Due), `--target-class`, `--conf`.
