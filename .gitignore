@@ -27,7 +27,8 @@ env/
 .env.*
 
 # Model weights
-model/
+model/*
+!model/.gitkeep
 models/
 *.pt
 *.pth
