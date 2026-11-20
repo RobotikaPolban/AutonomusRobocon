@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Robocon</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c22; --panel2:#1e252d; --line:#2b343e; --text:#e6e9ed; --muted:#8a96a3;
+    --accent:#f0b429; --ok:#3ddc84; --bad:#ff5252; --warn:#ffb020;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;letter-spacing:.04em}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+  .badge{padding:3px 10px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .badge.ok{color:var(--ok);border-color:#1f6b45}
+  .badge.bad{color:var(--bad);border-color:#7a2b2b}
+  .badge.warn{color:var(--warn);border-color:#7a5a1a}
+  #estop{background:var(--bad);color:#fff;border:0;border-radius:8px;padding:10px 22px;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.05em}
+  #estop.on{background:#6b1a1a;outline:3px solid var(--bad)}
+  main{display:grid;grid-template-columns:minmax(320px,1.1fr) minmax(340px,1fr);gap:14px;padding:14px;max-width:1400px;margin:0 auto}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .card h2{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  #videoWrap{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+  #videoWrap img{width:100%;height:100%;object-fit:contain;display:block}
+  #noVideo{position:absolute;color:var(--muted);text-align:center;padding:12px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+  .kv div{background:var(--panel2);border-radius:8px;padding:6px 10px}
+  .kv b{display:block;font-size:11px;color:var(--muted);font-weight:500}
+  .kv span{font-size:16px;font-variant-numeric:tabular-nums}
+  nav{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+  nav button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:13px}
+  nav button.active{color:#111;background:var(--accent);border-color:var(--accent);font-weight:600}
+  .tab{display:none}.tab.active{display:block}
+  button.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;user-select:none;touch-action:none}
+  button.btn:active,button.btn.held{background:var(--accent);color:#111}
+  button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:56px;gap:6px;justify-content:center;margin:8px 0}
+  .pad .btn{padding:0;font-size:18px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:6px 6px;text-align:center;border-bottom:1px solid var(--line);font-size:13px}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  td:first-child,th:first-child{text-align:left}
+  select,input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;width:100%}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .row{display:flex;align-items:center;gap:10px;margin:6px 0}
+  .row label{flex:0 0 150px;color:var(--muted);font-size:13px}
+  .row .val{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums}
+  .hint{color:var(--muted);font-size:12px;margin:8px 0}
+  .msg{padding:6px 10px;border-radius:6px;font-size:13px;margin-top:8px;display:none}
+  .msg.ok{display:block;background:#12301f;color:var(--ok)}
+  .msg.warn{display:block;background:#3a2c0d;color:var(--warn)}
+  .msg.bad{display:block;background:#3a1414;color:var(--bad)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+  @media(max-width:560px){.grid2{grid-template-columns:1fr}.row label{flex-basis:110px}}
+  code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ROBOT ROBOCON</h1>
+  <div class="badges">
+    <span class="badge" id="bWs">server</span>
+    <span class="badge" id="bDue">Due</span>
+    <span class="badge" id="bCam">kamera</span>
+    <span class="badge" id="bWd">link</span>
+    <span class="badge" id="bArm">lengan</span>
+    <span class="badge" id="bAuto">otonom</span>
+  </div>
+  <button id="estop">E-STOP</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Kamera</h2>
+    <div id="videoWrap">
+      <img id="video" alt="">
+      <div id="noVideo">Menunggu kamera…</div>
+    </div>
+    <div class="kv">
+      <div><b>Deteksi</b><span id="dDet">-</span></div>
+      <div><b>Jarak</b><span id="dDist">-</span></div>
+      <div><b>Offset X</b><span id="dX">-</span></div>
+      <div><b>Yaw muka kotak</b><span id="dYaw">-</span></div>
+      <div><b>FPS</b><span id="dFps">-</span></div>
+      <div><b>Odometri</b><span id="dOdo" style="font-size:13px">-</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <nav id="tabs">
+      <button data-t="drive" class="active">Kontrol</button>
+      <button data-t="auto">Otonom</button>
+      <button data-t="wheels">Roda</button>
+      <button data-t="speed">Kecepatan</button>
+      <button data-t="arm">Lengan</button>
+    </nav>
+
+    <!-- ===== OTONOM ===== -->
+    <div class="tab" id="tab-auto">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn primary" id="autoStart" style="padding:10px 20px;font-size:14px">▶ MULAI OTONOM</button>
+        <button class="btn" id="autoStop" style="padding:10px 20px;font-size:14px;border-color:var(--bad);color:var(--bad)">■ HENTIKAN OTONOM</button>
+      </div>
+      <div class="kv" style="margin-bottom:10px">
+        <div><b>Status Tahap</b><span id="aState">IDLE</span></div>
+        <div><b>Waktu Berjalan</b><span id="aTime">0.0 s</span></div>
+        <div><b>Target Lengan</b><span id="aArm" style="font-size:13px">-</span></div>
+        <div><b>Tombol Fisik</b><span id="aBtn" style="font-size:13px">-</span></div>
+      </div>
+      <div class="msg ok" id="aDetail" style="display:block;margin-bottom:12px">Siap (menunggu perintah Start)</div>
+      <h2>Kalibrasi Kamera ↔ Lengan &amp; Parameter Otonom</h2>
+      <div id="autoForm"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary" id="saveAuto">Simpan Parameter Otonom</button>
+      </div>
+      <div class="msg" id="autoMsg"></div>
+      <p class="hint">Alur otonom: <b>PREPARE → SEARCH → APPROACH → ALIGN → GRAB_OPEN → GRAB_REACH → GRAB_CLOSE → LIFT → DONE</b>.
+        Bisa dimulai dari tombol di atas atau tombol fisik <code>BUTTON_START</code> (pin 40), dan dihentikan kapan saja lewat tombol <code>BUTTON_STOP</code> (pin 41), tombol gerak manual, atau <code>Spasi</code> (E-STOP).</p>
+    </div>
+
+    <!-- ===== KONTROL ===== -->
+    <div class="tab active" id="tab-drive">
+      <div class="row"><label>Skala kecepatan</label><input type="range" id="scale" min="10" max="100" value="50"><span class="val" id="scaleV">50%</span></div>
+      <div class="pad" id="pad">
+        <button class="btn" data-k="q" title="putar kiri (Q)">⟲</button>
+        <button class="btn" data-k="w" title="maju (W)">▲</button>
+        <button class="btn" data-k="e" title="putar kanan (E)">⟳</button>
+        <button class="btn" data-k="a" title="geser kiri (A)">◀</button>
+        <button class="btn" data-k="s" title="mundur (S)">▼</button>
+        <button class="btn" data-k="d" title="geser kanan (D)">▶</button>
+      </div>
+      <p class="hint">Tahan tombol atau tekan <code>W A S D</code> (maju / geser kiri / mundur / geser kanan), <code>Q E</code> (putar kiri / kanan).
+        <code>Spasi</code> = E-STOP. Melepas tombol atau menutup halaman menghentikan robot.</p>
+      <div class="kv">
+        <div><b>vx / vy / ωz (perintah)</b><span id="cmdTxt" style="font-size:13px">0 / 0 / 0</span></div>
+      </div>
+    </div>
+
+    <!-- ===== RODA ===== -->
+    <div class="tab" id="tab-wheels">
+      <table id="wheelTable">
+        <thead><tr><th>Roda</th><th>Kanal fisik</th><th>Inv. motor</th><th>Inv. encoder</th><th>Tes</th><th>Ticks</th><th>RPM</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row"><label>Tes mode raw</label><input type="checkbox" id="rawTest"><span class="hint" style="margin:0">angka roda = kanal fisik, tanpa invert &amp; pemetaan</span></div>
+      <p class="hint"><b>Cara cek:</b> angkat robot. Tahan <b>Maju</b> pada satu roda. (1) Roda harus berputar maju; bila mundur → centang <i>Inv. motor</i>.
+        (2) Ticks harus <b>bertambah</b>; bila berkurang → centang <i>Inv. encoder</i>. (3) Bila roda yang berputar bukan roda yang dipilih → ubah <i>Kanal fisik</i>. Kecepatan tes diatur di tab Kecepatan.</p>
+      <button class="btn primary" id="saveWheels">Simpan &amp; kirim ke Due</button>
+      <div class="msg" id="wheelMsg"></div>
+    </div>
+
+    <!-- ===== KECEPATAN ===== -->
+    <div class="tab" id="tab-speed">
+      <div id="speedForm"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary" id="saveSpeed">Terapkan</button>
+        <button class="btn" id="resetSettings">Reset ke default</button>
+      </div>
+      <div class="msg" id="speedMsg"></div>
+      <p class="hint">Due selalu memotong nilai ke <b>batas mutlak</b> di <code>config.h</code>. Bila ada yang dipotong, akan muncul peringatan.</p>
+    </div>
+
+    <!-- ===== LENGAN ===== -->
+    <div class="tab" id="tab-arm">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn" id="torqueOn">Torsi ON</button>
+        <button class="btn" id="torqueOff">Torsi OFF</button>
+        <button class="btn" id="armHome">Home</button>
+      </div>
+      <div id="armSliders"></div>
+      <h2 style="margin-top:12px">Target kartesian (IK di Due)</h2>
+      <div class="grid2" id="cartForm"></div>
+      <button class="btn primary" id="sendCart" style="margin-top:8px">Kirim target</button>
+      <h2 style="margin-top:12px">Umpan balik servo</h2>
+      <table id="servoTable">
+        <thead><tr><th>ID</th><th>Sudut</th><th>Beban</th><th>Suhu</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let ws, settings = null, state = null;
+
+/* ---------------- WebSocket ---------------- */
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen = () => { setBadge('#bWs','server: terhubung','ok'); };
+  ws.onclose = () => { setBadge('#bWs','server: putus','bad'); setTimeout(connect,1000); };
+  ws.onmessage = e => { state = JSON.parse(e.data); render(); };
+}
+function send(o){ if(ws && ws.readyState===1) ws.send(JSON.stringify(o)); }
+function setBadge(sel,text,cls){ const b=$(sel); b.textContent=text; b.className='badge '+(cls||''); }
+
+/* ---------------- render status ---------------- */
+function render(){
+  const L=state.link, T=state.tele, V=state.vision;
+  setBadge('#bDue', L.connected ? 'Due: terhubung' : 'Due: tidak terhubung', L.connected?'ok':'bad');
+  const camOff = V.error==='kamera dimatikan';
+  setBadge('#bCam', V.ready ? 'kamera: OK' : (camOff ? 'kamera: dimatikan' : (V.error ? 'kamera: error' : 'kamera: menunggu')), V.ready?'ok':(camOff?'':(V.error?'bad':'warn')));
+  const f = T ? T.flags : {};
+  setBadge('#bWd', !T ? 'link: -' : (f.watchdog ? 'link: WATCHDOG' : 'link: OK'), !T?'':(f.watchdog?'bad':'ok'));
+  setBadge('#bArm', !T ? 'lengan: -' : (f.arm_torque ? 'lengan: torsi ON' : (f.arm_any_ok ? 'lengan: torsi OFF' : 'lengan: tak terdeteksi')), !T?'':(f.arm_torque?'ok':(f.arm_any_ok?'warn':'bad')));
+  const A = state.auto || {state:'IDLE', active:false, detail:'-', elapsed_s:0};
+  setBadge('#bAuto', 'otonom: '+A.state, A.active?'ok':(A.state==='FAILED'?'bad':(A.state==='DONE'?'ok':'')));
+  $('#aState').textContent = A.state;
+  $('#aState').style.color = A.active ? 'var(--accent)' : (A.state==='FAILED' ? 'var(--bad)' : (A.state==='DONE' ? 'var(--ok)' : 'var(--text)'));
+  $('#aTime').textContent = (A.elapsed_s||0).toFixed(1)+' s';
+  $('#aArm').textContent = A.target_arm ? `x:${A.target_arm.x_mm} z:${A.target_arm.z_mm} yaw:${A.target_arm.yaw_deg}° grip:${A.target_arm.grip_pct}%` : '-';
+  $('#aBtn').textContent = !T ? '-' : (f.btn_stop ? 'STOP DITEKAN' : (f.btn_start ? 'START DITEKAN' : 'Siap (pin 40/41)'));
+  const ad = $('#aDetail');
+  ad.textContent = A.detail || '-';
+  ad.className = 'msg ' + (A.state==='FAILED' ? 'bad' : (A.active ? 'warn' : 'ok'));
+  ad.style.display = 'block';
+  const es = $('#estop');
+  const on = f.estop || f.phys_estop;
+  es.classList.toggle('on', !!on);
+  es.textContent = f.phys_estop ? 'E-STOP FISIK' : (f.estop ? 'E-STOP AKTIF — klik lepas' : 'E-STOP');
+
+  // video
+  const img=$('#video');
+  if (V.ready && !img.dataset.on){ img.src='/video'; img.dataset.on=1; $('#noVideo').style.display='none'; }
+  if (!V.ready){ $('#noVideo').style.display='block'; $('#noVideo').textContent = V.error ? 'Kamera: '+V.error : 'Menunggu kamera…'; if(img.dataset.on){img.removeAttribute('src');delete img.dataset.on;} }
+  $('#dDet').textContent = V.detected ? 'ya ('+(V.conf??'')+')' : 'tidak';
+  $('#dDet').style.color = V.detected ? 'var(--ok)' : 'var(--bad)';
+  $('#dDist').textContent = V.distance_m!=null ? V.distance_m.toFixed(2)+' m' : '-';
+  $('#dX').textContent = V.x_m!=null ? (V.x_m>=0?'+':'')+V.x_m.toFixed(2)+' m' : '-';
+  $('#dYaw').textContent = V.yaw_deg!=null ? (V.yaw_deg>=0?'+':'')+V.yaw_deg.toFixed(1)+'°' : '-';
+  $('#dFps').textContent = V.fps ? V.fps : '-';
+  if (T) $('#dOdo').textContent = `x ${T.odom.x} y ${T.odom.y} θ ${T.odom.th_deg}°`;
+
+  // tabel roda live
+  if (T){
+    document.querySelectorAll('#wheelTable [data-live]').forEach(td=>{
+      const i=+td.dataset.i; td.textContent = td.dataset.live==='t' ? T.ticks[i] : T.rpm[i].toFixed(1);
+    });
+    const tb=$('#servoTable tbody');
+    if (tb.children.length!==6) tb.innerHTML = T.servos.map(()=>'<tr><td></td><td></td><td></td><td></td><td></td></tr>').join('');
+    T.servos.forEach((s,i)=>{
+      const c=tb.children[i].children;
+      c[0].textContent=s.id; c[1].textContent=s.comm_err?'-':s.angle_deg+'°';
+      c[2].textContent=s.comm_err?'-':s.load_pct+'%'; c[3].textContent=s.comm_err?'-':s.temp_c+'°C';
+      c[4].textContent=s.comm_err?'tidak menjawab':(s.hw_err?'ERROR HW':'OK');
+      c[4].style.color=s.comm_err?'var(--muted)':(s.hw_err?'var(--bad)':'var(--ok)');
+    });
+    if (f.ik_fail) showMsg('#armIk','Target ditolak: di luar jangkauan / batas sendi','bad');
+  }
+}
+function showMsg(sel,text,cls){ const m=$(sel); if(!m) return; m.textContent=text; m.className='msg '+cls; }
+
+/* ---------------- E-STOP ---------------- */
+$('#estop').onclick = () => { const f=state&&state.tele?state.tele.flags:{}; send({t:'estop', v: (f.estop||f.phys_estop)?0:1}); };
+
+/* ---------------- tab ---------------- */
+$('#tabs').onclick = e => {
+  const t=e.target.dataset.t; if(!t) return;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b===e.target));
+  document.querySelectorAll('.tab').forEach(d=>d.classList.toggle('active',d.id==='tab-'+t));
+};
+
+/* ---------------- kontrol gerak ---------------- */
+const keys = new Set();
+const keyMap = { w:[1,0,0], s:[-1,0,0], a:[0,1,0], d:[0,-1,0], q:[0,0,1], e:[0,0,-1] };
+$('#scale').oninput = e => $('#scaleV').textContent = e.target.value+'%';
+function velTick(){
+  let vx=0,vy=0,wz=0;
+  keys.forEach(k=>{ const m=keyMap[k]; vx+=m[0]; vy+=m[1]; wz+=m[2]; });
+  vx=Math.max(-1,Math.min(1,vx)); vy=Math.max(-1,Math.min(1,vy)); wz=Math.max(-1,Math.min(1,wz));
+  const sc=+$('#scale').value/100;
+  if (keys.size) send({t:'vel',vx,vy,wz,scale:sc});
+  $('#cmdTxt').textContent=`${(vx*sc).toFixed(2)} / ${(vy*sc).toFixed(2)} / ${(wz*sc).toFixed(2)} (×maks)`;
+}
+setInterval(velTick, 50);
+function release(){ if(keys.size){ keys.clear(); } send({t:'stop'}); document.querySelectorAll('#pad .btn').forEach(b=>b.classList.remove('held')); }
+document.querySelectorAll('#pad .btn').forEach(b=>{
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); b.setPointerCapture(e.pointerId); keys.add(b.dataset.k); b.classList.add('held'); });
+  const up=()=>{ keys.delete(b.dataset.k); b.classList.remove('held'); if(!keys.size) send({t:'stop'}); };
+  b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up);
+});
+addEventListener('keydown',e=>{
+  if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName) && document.activeElement.type!=='range') return;
+  if (e.code==='Space'){ e.preventDefault(); send({t:'estop',v:1}); return; }
+  const k=e.key.toLowerCase(); if (keyMap[k]){ keys.add(k); e.preventDefault(); }
+});
+addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(keyMap[k]){ keys.delete(k); if(!keys.size) send({t:'stop'}); }});
+addEventListener('blur',release);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) release(); });
+
+/* ---------------- roda ---------------- */
+const WN=['FL (depan kiri)','FR (depan kanan)','RL (belakang kiri)','RR (belakang kanan)'];
+function buildWheelTable(){
+  const w=settings.wheels, tb=$('#wheelTable tbody'); tb.innerHTML='';
+  for(let i=0;i<4;i++){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${WN[i]}</td>
+      <td><select data-map="${i}">${[0,1,2,3].map(c=>`<option value="${c}" ${w.map[i]===c?'selected':''}>${c}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-im="${i}" ${w.invert_motor[i]?'checked':''}></td>
+      <td><input type="checkbox" data-ie="${i}" ${w.invert_enc[i]?'checked':''}></td>
+      <td style="white-space:nowrap"><button class="btn" data-test="${i}" data-dir="-1">◀ Mundur</button> <button class="btn" data-test="${i}" data-dir="1">Maju ▶</button></td>
+      <td data-live="t" data-i="${i}">-</td><td data-live="r" data-i="${i}">-</td>`;
+    tb.appendChild(tr);
+  }
+  tb.querySelectorAll('[data-test]').forEach(b=>{
+    let iv=null;
+    const go=()=>send({t:'test',wheel:+b.dataset.test,dir:+b.dataset.dir,raw:$('#rawTest').checked});
+    const stop=()=>{ if(iv){clearInterval(iv);iv=null;} b.classList.remove('held'); send({t:'test',wheel:+b.dataset.test,dir:0,raw:$('#rawTest').checked}); };
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('held'); go(); iv=setInterval(go,100); });
+    b.addEventListener('pointerup',stop); b.addEventListener('pointercancel',stop);
+  });
+}
+$('#saveWheels').onclick = async () => {
+  const map=[...document.querySelectorAll('[data-map]')].map(s=>+s.value);
+  if (new Set(map).size!==4){ showMsg('#wheelMsg','Kanal fisik harus berbeda untuk tiap roda (tiap angka 0–3 dipakai sekali).','bad'); return; }
+  const body={wheels:{
+    map,
+    invert_motor:[...document.querySelectorAll('[data-im]')].map(c=>c.checked?1:0),
+    invert_enc:[...document.querySelectorAll('[data-ie]')].map(c=>c.checked?1:0)}};
+  await saveSettings(body,'#wheelMsg');
+};
+
+/* ---------------- pengaturan ---------------- */
+const FIELDS=[
+  ['speed','max_vx','Kec. maks vx (m/s)',0,2,0.05],
+  ['speed','max_vy','Kec. maks vy (m/s)',0,2,0.05],
+  ['speed','max_wz','Kec. putar maks (rad/s)',0,6,0.1],
+  ['speed','accel_lin','Percepatan linear (m/s²)',0.05,6,0.05],
+  ['speed','accel_ang','Percepatan putar (rad/s²)',0.05,12,0.1],
+  ['speed','approach_scale','Skala mode dekati/luruskan',0.05,1,0.05],
+  ['speed','test_pwm','PWM tes roda',0,255,1],
+  ['pid','kp','PID Kp',0,50,0.5],
+  ['pid','ki','PID Ki',0,200,1],
+  ['pid','kd','PID Kd',0,20,0.1],
+  ['arm','speed_pct','Kecepatan servo lengan (%)',1,100,1],
+  ['arm','torque_pct','Torque limit servo (%)',0,100,1],
+];
+function buildSpeedForm(){
+  $('#speedForm').innerHTML = FIELDS.map(([g,k,label,min,max,step])=>
+    `<div class="row"><label>${label}</label><input type="range" data-g="${g}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${settings[g][k]}"><span class="val">${settings[g][k]}</span></div>`).join('');
+  document.querySelectorAll('#speedForm input').forEach(i=>i.oninput=()=>i.nextElementSibling.textContent=i.value);
+}
+$('#saveSpeed').onclick = async () => {
+  const body={speed:{},pid:{},arm:{}};
+  document.querySelectorAll('#speedForm input').forEach(i=>body[i.dataset.g][i.dataset.k]=+i.value);
+  await saveSettings(body,'#speedMsg');
+};
+$('#resetSettings').onclick = async () => {
+  if(!confirm('Kembalikan semua pengaturan ke default?')) return;
+  const r=await fetch('/api/settings/reset',{method:'POST'}); settings=await r.json(); buildAll(); showMsg('#speedMsg','Pengaturan di-reset.','ok');
+};
+async function saveSettings(body,msgSel){
+  const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!r.ok){ showMsg(msgSel,j.error||'Gagal menyimpan','bad'); return; }
+  settings=j; buildAll();
+  // tunggu ack dari Due
+  setTimeout(()=>{
+    const a=state&&state.link?state.link.config_ack:null;
+    if(!state||!state.link.connected) showMsg(msgSel,'Tersimpan di Jetson. Due belum terhubung; akan dikirim saat terhubung.','warn');
+    else if(a===0) showMsg(msgSel,'Tersimpan dan diterima Due.','ok');
+    else if(a===1) showMsg(msgSel,'Diterima Due, tetapi ada nilai yang DIPOTONG oleh batas mutlak di config.h.','warn');
+    else if(a===2) showMsg(msgSel,'DITOLAK oleh Due (pemetaan roda tidak valid).','bad');
+    else showMsg(msgSel,'Tersimpan; menunggu konfirmasi Due…','warn');
+  },400);
+}
+
+/* ---------------- lengan ---------------- */
+const JN=['Yaw dasar','Bahu','Siku','Pitch pergelangan','Roll pergelangan'];
+function buildArm(){
+  $('#armSliders').innerHTML = JN.map((n,i)=>
+    `<div class="row"><label>${i}. ${n}</label><input type="range" data-j="${i}" min="-150" max="150" step="1" value="0"><span class="val">0°</span></div>`).join('') +
+    `<div class="row"><label>5. Gripper</label><input type="range" id="grip" min="0" max="100" step="1" value="0"><span class="val">0%</span></div>`;
+  let t=null;
+  const push=()=>{ const j=[...document.querySelectorAll('[data-j]')].map(s=>+s.value); send({t:'arm_joints',j,grip:+$('#grip').value}); };
+  document.querySelectorAll('#armSliders input').forEach(s=>s.oninput=()=>{
+    s.nextElementSibling.textContent=s.value+(s.id==='grip'?'%':'°'); if(t) return; t=setTimeout(()=>{t=null;push();},100); });
+  const cf=[['x','x (mm)',200],['z','z (mm)',50],['phi','phi pitch alat (°)',0],['yaw','yaw dasar (°)',0],['roll','roll (°)',0],['cgrip','gripper (%)',0]];
+  $('#cartForm').innerHTML=cf.map(([k,l,v])=>`<div class="row"><label style="flex-basis:120px">${l}</label><input type="number" id="c_${k}" value="${v}"></div>`).join('')+'<div class="msg" id="armIk"></div>';
+}
+$('#sendCart').onclick=()=>send({t:'arm_target',x:+$('#c_x').value,z:+$('#c_z').value,phi:+$('#c_phi').value,yaw:+$('#c_yaw').value,roll:+$('#c_roll').value,grip:+$('#c_cgrip').value});
+$('#torqueOn').onclick=()=>send({t:'arm_torque',v:1});
+$('#torqueOff').onclick=()=>send({t:'arm_torque',v:0});
+$('#armHome').onclick=()=>send({t:'arm_home'});
+
+/* ---------------- otonom ---------------- */
+const AUTO_FIELDS=[
+  ['target_dist_m','Jarak berhenti di depan kotak (m)',0.15,1.50,0.01],
+  ['dist_tol_m','Toleransi jarak (m)',0.005,0.20,0.005],
+  ['lat_tol_m','Toleransi geser X (m)',0.005,0.20,0.005],
+  ['yaw_tol_deg','Toleransi sudut hadap (°)',1,30,0.5],
+  ['search_wz','Kecepatan putar cari kotak (rad/s)',-2.0,2.0,0.05],
+  ['search_timeout_s','Batas waktu cari kotak (s)',2,120,1],
+  ['kp_vx','Gain maju/mundur (kp_vx)',0.05,5.0,0.05],
+  ['kp_vy','Gain geser kiri/kanan (kp_vy)',0.05,5.0,0.05],
+  ['kp_wz','Gain luruskan sudut (kp_wz)',0.005,0.5,0.005],
+  ['cam_to_arm_x_mm','Offset kamera ke bahu X (mm)',-400,400,5],
+  ['cam_to_arm_y_mm','Offset kamera ke bahu Y (mm)',-250,250,5],
+  ['grab_z_mm','Tinggi Z ambil kotak (mm)',-200,200,5],
+  ['lift_z_mm','Tinggi Z angkat kotak (mm)',-150,250,5],
+  ['grab_phi_deg','Sudut pitch gripper (°)',-90,90,1],
+  ['grab_reach_extra_mm','Dorongan maju saat jepit (mm)',0,120,5],
+  ['grip_open_pct','Gripper terbuka (%)',0,100,1],
+  ['grip_close_pct','Gripper menjepit (%)',0,100,1],
+];
+function buildAutoForm(){
+  if(!settings.autonomy) return;
+  $('#autoForm').innerHTML = AUTO_FIELDS.map(([k,label,min,max,step])=>
+    `<div class="row"><label style="flex-basis:210px">${label}</label><input type="range" data-ak="${k}" min="${min}" max="${max}" step="${step}" value="${settings.autonomy[k]}"><span class="val">${settings.autonomy[k]}</span></div>`).join('');
+  document.querySelectorAll('#autoForm input').forEach(i=>i.oninput=()=>i.nextElementSibling.textContent=i.value);
+}
+$('#autoStart').onclick=()=>send({t:'auto_start'});
+$('#autoStop').onclick=()=>send({t:'auto_stop'});
+$('#saveAuto').onclick=async()=>{
+  const body={autonomy:{}};
+  document.querySelectorAll('#autoForm input').forEach(i=>body.autonomy[i.dataset.ak]=+i.value);
+  await saveSettings(body,'#autoMsg');
+};
+
+/* ---------------- init ---------------- */
+function buildAll(){ buildWheelTable(); buildSpeedForm(); buildAutoForm(); }
+(async()=>{ settings=await (await fetch('/api/settings')).json(); buildAll(); buildArm(); connect(); })();
+</script>
+</body>
+</html>

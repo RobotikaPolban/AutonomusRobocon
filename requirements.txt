@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+pyserial
+numpy
+ultralytics          # + pyrealsense2 & opencv (di Jetson pakai build JetPack/RealSense yang sudah ada)

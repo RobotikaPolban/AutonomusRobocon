@@ -1,0 +1,35 @@
+# Build & compiled artifacts (C++ host tests & Arduino/Due firmware)
+build/
+*.o
+*.obj
+*.out
+*.exe
+*.elf
+*.bin
+*.hex
+.pio/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Logs & local environment
+*.log
+.env
+.env.*
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
