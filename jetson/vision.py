@@ -30,14 +30,19 @@ class Vision(threading.Thread):
         self.ready = False
 
     def stop(self):
-        self._halt.set()
+        with self._cond:
+            self._halt.set()
+            self._cond.notify_all()
+
+    def stopped(self) -> bool:
+        return self._halt.is_set()
 
     # ------------------------------------------------------------ akses frame
     def wait_frame(self, last_seq=0, timeout=1.0):
         """Tunggu frame JPEG baru. Mengembalikan (seq, bytes) atau (last_seq, None)."""
         with self._cond:
             self._cond.wait_for(lambda: self._seq != last_seq or self._halt.is_set(), timeout)
-            if self._seq == last_seq:
+            if self._halt.is_set() or self._seq == last_seq:
                 return last_seq, None
             return self._seq, self._jpeg
 

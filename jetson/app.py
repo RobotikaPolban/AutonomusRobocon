@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -26,7 +27,10 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
-def create_app(store: SettingsStore, link, vision, auto: AutonomyController = None) -> FastAPI:
+def create_app(store: SettingsStore, link, vision, auto: AutonomyController = None,
+               stop_event: threading.Event = None) -> FastAPI:
+    if stop_event is None:
+        stop_event = threading.Event()
     if auto is None:
         auto = AutonomyController(store, link, vision)
         auto.start_worker()
@@ -34,11 +38,13 @@ def create_app(store: SettingsStore, link, vision, auto: AutonomyController = No
     @asynccontextmanager
     async def lifespan(_app):
         yield
+        stop_event.set()
         auto.stop_worker()
         if link:
             link.stop()
         if vision:
             vision.stop()
+            vision.join(timeout=2.0)
 
     app = FastAPI(title="Robot Robocon", lifespan=lifespan)
 
@@ -66,8 +72,8 @@ def create_app(store: SettingsStore, link, vision, auto: AutonomyController = No
 
         def gen():
             seq = 0
-            while True:
-                seq, jpg = vision.wait_frame(seq, timeout=1.0)
+            while not (stop_event.is_set() or vision.stopped()):
+                seq, jpg = vision.wait_frame(seq, timeout=0.5)
                 if jpg is None:
                     continue
                 yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
@@ -152,9 +158,13 @@ def create_app(store: SettingsStore, link, vision, auto: AutonomyController = No
         await ws.accept()
 
         async def sender():
-            while True:
+            while not stop_event.is_set():
                 await ws.send_text(json.dumps(snapshot()))
                 await asyncio.sleep(0.1)
+            try:
+                await ws.close()
+            except Exception:
+                pass
 
         task = asyncio.create_task(sender())
         try:
@@ -201,8 +211,29 @@ def main():
         vision = Vision(args.model, args.target_class, args.conf)
         vision.start()
 
-    app = create_app(store, link, vision)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    stop_event = threading.Event()
+    app = create_app(store, link, vision, stop_event=stop_event)
+    cfg = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning",
+                         timeout_graceful_shutdown=2)
+    srv = uvicorn.Server(cfg)
+    orig_exit = srv.handle_exit
+
+    def _on_exit(sig, frame):
+        stop_event.set()
+        if vision:
+            vision.stop()
+        orig_exit(sig, frame)
+
+    srv.handle_exit = _on_exit
+    try:
+        srv.run()
+    finally:
+        stop_event.set()
+        if link:
+            link.stop()
+        if vision:
+            vision.stop()
+            vision.join(timeout=2.0)
 
 
 if __name__ == "__main__":
