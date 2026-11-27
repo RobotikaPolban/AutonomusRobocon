@@ -59,3 +59,11 @@ Alur otomatis penuh sudah terintegrasi di tab **Otonom** pada Web UI maupun mela
 
 ## Tes tanpa hardware
 `./run_all_tests.sh` — logika firmware di PC, cek kompilasi sketch dengan stub, tes protokol C++ ↔ Python, geometri depth, dan end-to-end web ↔ Due tiruan.
+
+## Dokumentasi Fungsi
+Referensi lengkap setiap fungsi, kelas, endpoint, dan event handler tersedia di folder `docs/`:
+- [docs/README.md](docs/README.md) — Arsitektur sistem, frekuensi kerja, konvensi koordinat, dan indeks dokumentasi
+- [docs/firmware.md](docs/firmware.md) — Seluruh fungsi firmware Arduino Due (`firmware/due_robot/`)
+- [docs/jetson.md](docs/jetson.md) — Seluruh fungsi & endpoint program Jetson (`jetson/`)
+- [docs/web_ui.md](docs/web_ui.md) — Seluruh fungsi JavaScript & event handler Web UI (`jetson/static/index.html`)
+- [docs/tools_and_tests.md](docs/tools_and_tests.md) — Simulator `fake_due.py`, suite uji C++/Python, dan stub kompilasi

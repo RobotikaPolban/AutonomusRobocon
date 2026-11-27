@@ -60,7 +60,18 @@ class DueLink:
 
     # ------------------------------------------------------------ low level
     def _open(self):
-        self._ser = serial.Serial(self.port, self.baud, timeout=0.05, write_timeout=0.2)
+        ser = serial.Serial(self.port, self.baud, timeout=0.05, write_timeout=0.2)
+        # Tunggu board keluar dari bootloader (penting untuk Arduino Mega yang auto-reset saat port dibuka).
+        # Jangan mengirim TX selama bootloader agar board tidak tertahan di mode bootloader.
+        deadline = time.time() + 2.5
+        while self._run and time.time() < deadline:
+            if ser.in_waiting > 0:
+                break
+            time.sleep(0.05)
+        if not self._run:
+            ser.close()
+            return
+        self._ser = ser
         self._parser = P.FrameParser()
         self.connected = True
         log.info("Terhubung ke Due di %s", self.port)
