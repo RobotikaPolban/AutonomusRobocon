@@ -185,6 +185,7 @@ uint16_t buildFlags() {
   uint32_t now = millis();
   if ((int32_t)(g_btnStartHoldUntilMs - now) > 0) f |= FLAG_BTN_START;
   if ((int32_t)(g_btnStopHoldUntilMs - now) > 0)  f |= FLAG_BTN_STOP;
+  if (wheelsHasEncFault()) f |= FLAG_ENC_FAULT;
   return f;
 }
 

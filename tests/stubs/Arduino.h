@@ -20,6 +20,8 @@ void digitalWrite(uint8_t, uint8_t);
 int digitalRead(uint8_t);
 void analogWrite(uint8_t, int);
 void attachInterrupt(uint32_t, void (*)(void), int);
+void noInterrupts();
+void interrupts();
 #define digitalPinToInterrupt(p) (p)
 uint32_t millis();
 uint32_t micros();

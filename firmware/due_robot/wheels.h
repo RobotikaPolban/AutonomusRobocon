@@ -121,6 +121,8 @@ struct WheelState
   float prev_err;
   int32_t last_ticks;
   int16_t pwm;
+  uint16_t no_tick_ms; // durasi tanpa perubahan tick saat target aktif
+  bool enc_fault;      // true bila encoder tidak merespons -> fallback feed-forward
 };
 static WheelState g_w[4];
 static float g_tgtVx, g_tgtVy, g_tgtWz;
@@ -139,6 +141,8 @@ static uint32_t g_testDeadline;
 #define WHEEL_L (WHEEL_LX_M + WHEEL_LY_M)
 #define WHEEL_FF ((float)PWM_LIMIT / WHEEL_MAX_OMEGA)
 #define OMEGA_ALPHA 0.4f
+#define ENC_FAULT_MS 200u
+#define ENC_FAULT_MIN_W 0.5f
 
 static inline float wheelCpr(uint8_t i)
 {
@@ -150,10 +154,20 @@ static inline int clampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ?
 static int32_t wheelTicks(uint8_t i)
 {
   uint8_t ch = g_cfg.map[i];
+  noInterrupts();
   int32_t v = g_encCount[ch];
+  interrupts();
   if (W_ENC_B_PIN[ch] == 255)
     return v;
   return (g_cfg.invert_enc & (1 << i)) ? -v : v;
+}
+
+static bool wheelsHasEncFault()
+{
+  for (uint8_t i = 0; i < 4; i++)
+    if (g_w[i].enc_fault)
+      return true;
+  return false;
 }
 
 static void motorDrive(uint8_t ch, int physPwm, int signPwm)
@@ -194,6 +208,7 @@ static void wheelsStopAll()
   {
     g_w[i].target_w = 0;
     g_w[i].pwm = 0;
+    g_w[i].no_tick_ms = 0;
   }
   wheelsResetPid();
   for (uint8_t ch = 0; ch < 4; ch++)
@@ -225,6 +240,8 @@ static void wheelsInit()
   {
     g_w[i].omega = 0;
     g_w[i].last_ticks = 0;
+    g_w[i].no_tick_ms = 0;
+    g_w[i].enc_fault = false;
   }
   g_odomX = g_odomY = g_odomTh = 0;
   g_lastVelMs = 0;
@@ -241,6 +258,8 @@ static void wheelsOnConfigChanged()
   {
     g_w[i].last_ticks = wheelTicks(i);
     g_w[i].omega = 0;
+    g_w[i].no_tick_ms = 0;
+    g_w[i].enc_fault = false;
   }
 }
 
@@ -275,11 +294,18 @@ static void wheelsStep(float dt, bool halted)
 
   // ---- ukur kecepatan roda ----
   float wm[4];
+  int32_t dticks[4];
   for (uint8_t i = 0; i < 4; i++)
   {
     int32_t t = wheelTicks(i);
     int32_t d = t - g_w[i].last_ticks;
     g_w[i].last_ticks = t;
+    dticks[i] = d;
+    if (d != 0)
+    {
+      g_w[i].no_tick_ms = 0;
+      g_w[i].enc_fault = false;
+    }
     float raw = (float)d * (2.0f * K_PI / wheelCpr(i)) / dt;
     g_w[i].omega += OMEGA_ALPHA * (raw - g_w[i].omega);
     wm[i] = g_w[i].omega;
@@ -342,27 +368,87 @@ static void wheelsStep(float dt, bool halted)
 
   // ---- kinematika + PID ----
   float tw[4];
+  float out[4] = {0.0f, 0.0f, 0.0f, 0.0f};
   mecanumIK(g_curVx, g_curVy, g_curWz, WHEEL_RADIUS_M, WHEEL_L, tw);
+
+  const uint16_t dtMs = (uint16_t)(dt * 1000.0f + 0.5f);
+  float ffSum = 0.0f;
+  uint8_t ffCnt = 0;
+
+  // Tahap 1: hitung PID untuk roda dengan encoder sehat & deteksi encoder tidak merespons
   for (uint8_t i = 0; i < 4; i++)
   {
     WheelState &w = g_w[i];
     w.target_w = tw[i];
-    float out;
     if (tw[i] == 0.0f)
     {
       w.integ = 0;
       w.prev_err = 0;
-      out = 0;
+      w.no_tick_ms = 0;
+      out[i] = 0.0f;
+      continue;
+    }
+
+    if (fabsf(tw[i]) >= ENC_FAULT_MIN_W)
+    {
+      if (dticks[i] == 0)
+      {
+        if (w.no_tick_ms < 60000u - dtMs)
+          w.no_tick_ms = (uint16_t)(w.no_tick_ms + dtMs);
+        if (w.no_tick_ms >= ENC_FAULT_MS)
+          w.enc_fault = true;
+      }
     }
     else
     {
-      float err = tw[i] - w.omega;
-      w.integ += g_cfg.ki * err * dt;
-      w.integ = kClamp(w.integ, -0.6f * PWM_LIMIT, 0.6f * PWM_LIMIT);
-      float d = (err - w.prev_err) / dt;
-      w.prev_err = err;
-      out = WHEEL_FF * tw[i] + g_cfg.kp * err + w.integ + g_cfg.kd * d;
+      w.no_tick_ms = 0;
     }
-    motorLogical(i, (int)(out >= 0 ? out + 0.5f : out - 0.5f));
+
+    if (w.enc_fault)
+    {
+      w.integ = 0;
+      w.prev_err = 0;
+      continue;
+    }
+
+    float err = tw[i] - w.omega;
+    w.integ += g_cfg.ki * err * dt;
+    w.integ = kClamp(w.integ, -0.6f * PWM_LIMIT, 0.6f * PWM_LIMIT);
+    float d = (err - w.prev_err) / dt;
+    w.prev_err = err;
+    float u = WHEEL_FF * tw[i] + g_cfg.kp * err + w.integ + g_cfg.kd * d;
+
+    // Mode encoder 1-kanal: cegah output PID membalik arah melawan target_w agar
+    // tanda arah hitung encoder (g_motorSign) tidak terbalik saat roda masih berputar inersia.
+    if (W_ENC_B_PIN[g_cfg.map[i]] == 255)
+    {
+      if (tw[i] > 0.0f && u < 0.0f)
+        u = 0.0f;
+      else if (tw[i] < 0.0f && u > 0.0f)
+        u = 0.0f;
+    }
+
+    u = kClamp(u, -(float)PWM_LIMIT, (float)PWM_LIMIT);
+    out[i] = u;
+
+    if (fabsf(tw[i]) >= ENC_FAULT_MIN_W && (u * tw[i]) > 0.0f)
+    {
+      float ratio = kClamp(u / tw[i], 0.15f * WHEEL_FF, 3.0f * WHEEL_FF);
+      ffSum += ratio;
+      ffCnt++;
+    }
+  }
+
+  // Tahap 2: fallback feed-forward untuk roda dengan encoder bermasalah,
+  // memakai rasio PWM/(rad/s) rata-rata roda sehat agar kecepatan seimbang.
+  const float effFf = (ffCnt > 0) ? (ffSum / (float)ffCnt) : WHEEL_FF;
+  for (uint8_t i = 0; i < 4; i++)
+  {
+    if (g_w[i].enc_fault && tw[i] != 0.0f)
+    {
+      out[i] = kClamp(effFf * tw[i], -(float)PWM_LIMIT, (float)PWM_LIMIT);
+    }
+    int pwmCmd = (int)(out[i] >= 0.0f ? out[i] + 0.5f : out[i] - 0.5f);
+    motorLogical(i, pwmCmd);
   }
 }

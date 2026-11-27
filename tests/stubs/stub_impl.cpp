@@ -6,6 +6,8 @@ void digitalWrite(uint8_t, uint8_t) {}
 int digitalRead(uint8_t) { return 0; }
 void analogWrite(uint8_t, int) {}
 void attachInterrupt(uint32_t, void (*)(void), int) {}
+void noInterrupts() {}
+void interrupts() {}
 static uint32_t g_t = 0;
 uint32_t millis() { return g_t / 1000; }
 uint32_t micros() { return g_t += 50; }

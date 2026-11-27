@@ -168,9 +168,9 @@ static const float ARM_HOME_DEG[5] = {0, 90, -150, 60, 0};
 // ---------------------------------------------------------------------
 // 7. NILAI AWAL (dipakai sampai Jetson mengirim konfigurasi)
 // ---------------------------------------------------------------------
-#define DEFAULT_INVERT_MOTOR  0x00   // bit i = roda logis i (0 FL, 1 FR, 2 RL, 3 RR)
-#define DEFAULT_INVERT_ENC    0x00
-#define DEFAULT_MAP           {0, 1, 2, 3}   // roda logis -> kanal fisik
+#define DEFAULT_INVERT_MOTOR  0x0C   // bit i = roda logis i (0 FL, 1 FR, 2 RL, 3 RR); RL & RR diinversi
+#define DEFAULT_INVERT_ENC    0x00   // otomatis mengikuti arah logis pada encoder 1-kanal (ENC_B = 255)
+#define DEFAULT_MAP           {0, 3, 1, 2}   // roda logis (FL, FR, RL, RR) -> kanal fisik
 #define DEFAULT_KP            5.0f
 #define DEFAULT_KI            15.0f
 #define DEFAULT_KD            0.0f

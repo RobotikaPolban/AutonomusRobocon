@@ -50,14 +50,14 @@ class TestProtocol(unittest.TestCase):
     def test_telemetry_decode(self):
         pl = P.TELEMETRY.pack(1234, 1, -2, 3, -4, 10.0, 0, 0, 0, 0.1, 0.2, 0.5,
                               512, 0, 1023, 0, 0, 0, 100, 0, 0x400 | 512, 0, 0, 0,
-                              30, 0, 0, 0, 0, 0, 0b000010, 0b000100, 0x0009)
+                              30, 0, 0, 0, 0, 0, 0b000010, 0b000100, 0x0409)
         t = P.decode_telemetry(pl)
         self.assertEqual(t["ticks"], [1, -2, 3, -4])
         self.assertAlmostEqual(t["servos"][0]["angle_deg"], 150.0, delta=0.2)
         self.assertTrue(t["servos"][1]["comm_err"])
         self.assertTrue(t["servos"][2]["hw_err"])
         self.assertLess(t["servos"][2]["load_pct"], 0)   # bit arah
-        self.assertTrue(t["flags"]["estop"] and t["flags"]["arm_torque"])
+        self.assertTrue(t["flags"]["estop"] and t["flags"]["arm_torque"] and t["flags"]["enc_fault"])
 
 
 class TestSettings(unittest.TestCase):
@@ -86,7 +86,9 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(st2.get()["speed"]["max_vx"], 0.7)
         with self.assertRaises(SettingsError):
             st.update({"wheels": {"map": [0, 1, 1, 3]}})
-        self.assertEqual(st.get()["wheels"]["map"], [0, 1, 2, 3])   # tidak berubah setelah ditolak
+        self.assertEqual(st.get()["wheels"]["map"], DEFAULTS["wheels"]["map"])   # tidak berubah setelah ditolak
+        self.assertEqual(DEFAULTS["wheels"]["map"], [0, 3, 1, 2])
+        self.assertEqual(DEFAULTS["wheels"]["invert_motor"], [0, 0, 1, 1])
 
 
 class TestGeometry(unittest.TestCase):

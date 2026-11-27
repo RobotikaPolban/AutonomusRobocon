@@ -39,6 +39,7 @@
 #define FLAG_ARM_ANY_OK   (1u << 7)   // minimal satu servo menjawab
 #define FLAG_BTN_START    (1u << 8)   // tombol fisik START (pin 40) ditekan
 #define FLAG_BTN_STOP     (1u << 9)   // tombol fisik STOP (pin 41) ditekan
+#define FLAG_ENC_FAULT    (1u << 10)  // minimal satu roda tidak mengirim pulsa encoder saat digerakkan
 
 static inline uint8_t crc8_update(uint8_t crc, uint8_t data) {
   crc ^= data;

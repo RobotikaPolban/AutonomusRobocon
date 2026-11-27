@@ -33,6 +33,7 @@ FLAG_NAMES = {
     7: "arm_any_ok",
     8: "btn_start",
     9: "btn_stop",
+    10: "enc_fault",
 }
 
 CMD_VEL = struct.Struct("<3f")

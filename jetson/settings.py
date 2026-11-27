@@ -7,9 +7,9 @@ import threading
 DEFAULTS = {
     "wheels": {
         # indeks = roda logis: 0 FL, 1 FR, 2 RL, 3 RR
-        "invert_motor": [0, 0, 0, 0],
+        "invert_motor": [0, 0, 1, 1],
         "invert_enc": [0, 0, 0, 0],
-        "map": [0, 1, 2, 3],           # roda logis -> kanal fisik
+        "map": [0, 3, 1, 2],           # roda logis -> kanal fisik
     },
     "speed": {
         "max_vx": 0.3,                 # m/s

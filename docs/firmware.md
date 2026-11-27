@@ -271,11 +271,17 @@ Driver bawaan (tanpa library eksternal, dilindungi guard `CYTRON_MOTOR_DRIVER_H`
 
 #### `wheelTicks`
 
-- **Lokasi:** [`wheels.h#L150-L154`](../firmware/due_robot/wheels.h#L150-L154)
+- **Lokasi:** [`wheels.h#L154-L163`](../firmware/due_robot/wheels.h#L154-L163)
 - **Tanda tangan:** `static int32_t wheelTicks(uint8_t i)`
-- **Deskripsi:** Membaca nilai tick encoder roda logis `i` berdasarkan pemetaan kanal fisik `g_cfg.map[i]` dan membalik tandanya bila bit `i` pada `g_cfg.invert_enc` aktif.
+- **Deskripsi:** Membaca nilai tick encoder roda logis `i` berdasarkan pemetaan kanal fisik `g_cfg.map[i]` secara atomik (`noInterrupts()`/`interrupts()`, aman untuk board 8-bit seperti Mega maupun 32-bit Due). Pada mode encoder 1-kanal (`ENC_B == 255`), nilai langsung dikembalikan karena arah hitung sudah mengikuti arah logis roda; pada mode 2-kanal, tandanya dibalik bila bit `i` pada `g_cfg.invert_enc` aktif.
 - **Parameter:** `i`: Indeks roda logis (`0=FL, 1=FR, 2=RL, 3=RR`).
 - **Nilai kembali:** Jumlah tick encoder bertanda (`int32_t`).
+
+#### `wheelsHasEncFault`
+
+- **Lokasi:** [`wheels.h#L165-L171`](../firmware/due_robot/wheels.h#L165-L171)
+- **Tanda tangan:** `static bool wheelsHasEncFault()`
+- **Deskripsi:** Mengembalikan `true` jika minimal satu roda sedang berada dalam kondisi `enc_fault` (tidak menerima pulsa encoder saat digerakkan). Dipakai oleh `buildFlags()` untuk menyalakan bit `FLAG_ENC_FAULT`.
 
 #### `motorRaw`
 
@@ -343,7 +349,7 @@ Driver bawaan (tanpa library eksternal, dilindungi guard `CYTRON_MOTOR_DRIVER_H`
   4. **Mode Tes Open-Loop:** Mematikan tes bila melewati `g_testDeadline`; bila masih aktif, mematikan semua motor lain, menyalakan satu motor target (`motorRaw` atau `motorLogical`), mereset PID, dan keluar.
   5. **Watchdog Kecepatan:** Bila `(now - g_lastVelMs) > WATCHDOG_MS`, menolkan target dan kecepatan saat ini.
   6. **Ramp Percepatan:** Melakukan *ramping* `g_curVx`, `g_curVy`, `g_curWz` dengan `kRamp()` sesuai `accel_lin * dt` dan `accel_ang * dt`.
-  7. **Kinematika + PID + Feed-Forward:** Menghitung target sudut roda via `mecanumIK()`. Jika `tw[i] == 0` dan `|omega| < 0.3 rad/s`, mereset PID dan mengirim PWM `0` (deadband diam); selain itu menghitung `out = WHEEL_FF * tw[i] + kp * err + integ + kd * d` (dengan anti-windup integral `±0.6 * PWM_LIMIT`) dan mengirimkannya lewat `motorLogical()`.
+  7. **Kinematika + PID + Feed-Forward & Proteksi Encoder Mati:** Menghitung target sudut roda via `mecanumIK()`. Jika `tw[i] == 0`, mereset PID dan mengirim PWM `0`. Bila `|tw[i]| >= ENC_FAULT_MIN_W` (`0.5 rad/s`) namun tidak ada tick selama `>= ENC_FAULT_MS` (`200 ms`), roda ditandai `enc_fault`, akumulator integral dinolkan, dan keluaran memakai fallback *feed-forward* dengan rasio `PWM/(rad/s)` rata-rata dari roda yang sehat (atau `WHEEL_FF` bila semua bermasalah) agar tidak melesat lebih cepat; status otomatis pulih begitu pulsa encoder masuk kembali. Pada mode encoder 1-kanal, keluaran PID juga diklem agar tidak membalik arah melawan `tw[i]`.
 - **Parameter:**
   - `dt`: Selang waktu aktual sejak pemanggilan sebelumnya (detik).
   - `halted`: `true` jika E-Stop aktif.
@@ -603,7 +609,7 @@ Berkas [`firmware/due_robot/due_robot.ino`](../firmware/due_robot/due_robot.ino)
 
 - **Lokasi:** [`due_robot.ino#L175-L189`](../firmware/due_robot/due_robot.ino#L175-L189)
 - **Tanda tangan:** `uint16_t buildFlags()`
-- **Deskripsi:** Merakit bitmask status 16-bit (`FLAG_*`) dari seluruh kondisi sistem: `FLAG_ESTOP`, `FLAG_WATCHDOG`, `FLAG_IK_FAIL`, `FLAG_ARM_TORQUE`, `FLAG_TEST_ACTIVE`, `FLAG_PHYS_ESTOP`, `FLAG_CFG_DEFAULT`, `FLAG_ARM_ANY_OK`, `FLAG_BTN_START`, dan `FLAG_BTN_STOP`.
+- **Deskripsi:** Merakit bitmask status 16-bit (`FLAG_*`) dari seluruh kondisi sistem: `FLAG_ESTOP`, `FLAG_WATCHDOG`, `FLAG_IK_FAIL`, `FLAG_ARM_TORQUE`, `FLAG_TEST_ACTIVE`, `FLAG_PHYS_ESTOP`, `FLAG_CFG_DEFAULT`, `FLAG_ARM_ANY_OK`, `FLAG_BTN_START`, `FLAG_BTN_STOP`, dan `FLAG_ENC_FAULT`.
 - **Nilai kembali:** Bitmask flag telemetri (`uint16_t`).
 
 ### `sendTelemetry`

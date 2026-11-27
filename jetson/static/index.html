@@ -69,6 +69,7 @@
     <span class="badge" id="bWd">link</span>
     <span class="badge" id="bArm">lengan</span>
     <span class="badge" id="bAuto">otonom</span>
+    <span class="badge warn" id="bEnc" style="display:none">encoder: fallback</span>
   </div>
   <button id="estop">E-STOP</button>
 </header>
@@ -142,13 +143,14 @@
 
     <!-- ===== RODA ===== -->
     <div class="tab" id="tab-wheels">
+      <div class="msg warn" id="encFaultMsg" style="display:none;margin-top:0;margin-bottom:8px">Peringatan: minimal satu encoder roda tidak mengirim pulsa — mode fallback feed-forward aktif agar kecepatan tetap seimbang. Periksa kabel/sensor encoder atau pin di <code>config.h</code>.</div>
       <table id="wheelTable">
         <thead><tr><th>Roda</th><th>Kanal fisik</th><th>Inv. motor</th><th>Inv. encoder</th><th>Tes</th><th>Ticks</th><th>RPM</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="row"><label>Tes mode raw</label><input type="checkbox" id="rawTest"><span class="hint" style="margin:0">angka roda = kanal fisik, tanpa invert &amp; pemetaan</span></div>
-      <p class="hint"><b>Cara cek:</b> angkat robot. Tahan <b>Maju</b> pada satu roda. (1) Roda harus berputar maju; bila mundur → centang <i>Inv. motor</i>.
-        (2) Ticks harus <b>bertambah</b>; bila berkurang → centang <i>Inv. encoder</i>. (3) Bila roda yang berputar bukan roda yang dipilih → ubah <i>Kanal fisik</i>. Kecepatan tes diatur di tab Kecepatan.</p>
+      <div class="row"><label>Tes mode raw</label><input type="checkbox" id="rawTest"><span class="hint" style="margin:0">angka roda = kanal fisik (0–3), tanpa invert &amp; pemetaan</span></div>
+      <p class="hint"><b>Cara cek:</b> angkat robot. Tahan <b>Maju</b> pada satu roda. (1) Bila roda yang berputar bukan roda yang dipilih → ubah <i>Kanal fisik</i> lalu simpan.
+        (2) Roda harus berputar maju; bila mundur → centang <i>Inv. motor</i>. (3) Pada encoder 1-kanal (<code>ENC_B = 255</code>), arah <i>Ticks</i> otomatis mengikuti arah logis roda (<i>Inv. encoder</i> hanya berpengaruh untuk encoder 2-kanal/quadrature). Bila <i>Ticks</i> tetap <code>0</code> saat roda berputar, cek kabel/pin encoder. Kecepatan tes diatur di tab Kecepatan.</p>
       <button class="btn primary" id="saveWheels">Simpan &amp; kirim ke Due</button>
       <div class="msg" id="wheelMsg"></div>
     </div>
@@ -207,6 +209,9 @@ function render(){
   const f = T ? T.flags : {};
   setBadge('#bWd', !T ? 'link: -' : (f.watchdog ? 'link: WATCHDOG' : 'link: OK'), !T?'':(f.watchdog?'bad':'ok'));
   setBadge('#bArm', !T ? 'lengan: -' : (f.arm_torque ? 'lengan: torsi ON' : (f.arm_any_ok ? 'lengan: torsi OFF' : 'lengan: tak terdeteksi')), !T?'':(f.arm_torque?'ok':(f.arm_any_ok?'warn':'bad')));
+  const encFault = !!(T && f.enc_fault);
+  $('#bEnc').style.display = encFault ? '' : 'none';
+  $('#encFaultMsg').style.display = encFault ? 'block' : 'none';
   const A = state.auto || {state:'IDLE', active:false, detail:'-', elapsed_s:0};
   setBadge('#bAuto', 'otonom: '+A.state, A.active?'ok':(A.state==='FAILED'?'bad':(A.state==='DONE'?'ok':'')));
   $('#aState').textContent = A.state;
@@ -237,8 +242,13 @@ function render(){
 
   // tabel roda live
   if (T){
+    const raw = $('#rawTest').checked;
+    const wmap = settings && settings.wheels ? settings.wheels.map : [0,1,2,3];
     document.querySelectorAll('#wheelTable [data-live]').forEach(td=>{
-      const i=+td.dataset.i; td.textContent = td.dataset.live==='t' ? T.ticks[i] : T.rpm[i].toFixed(1);
+      const row=+td.dataset.i;
+      const idx = raw ? wmap.indexOf(row) : row;
+      if (idx < 0) { td.textContent = '-'; return; }
+      td.textContent = td.dataset.live==='t' ? T.ticks[idx] : T.rpm[idx].toFixed(1);
     });
     const tb=$('#servoTable tbody');
     if (tb.children.length!==6) tb.innerHTML = T.servos.map(()=>'<tr><td></td><td></td><td></td><td></td><td></td></tr>').join('');
@@ -294,11 +304,18 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) release()
 
 /* ---------------- roda ---------------- */
 const WN=['FL (depan kiri)','FR (depan kanan)','RL (belakang kiri)','RR (belakang kanan)'];
+function updateWheelLabels(){
+  const raw=$('#rawTest').checked;
+  document.querySelectorAll('#wheelTable [data-wlabel]').forEach(td=>{
+    const i=+td.dataset.wlabel;
+    td.textContent = raw ? `Kanal fisik ${i}` : WN[i];
+  });
+}
 function buildWheelTable(){
   const w=settings.wheels, tb=$('#wheelTable tbody'); tb.innerHTML='';
   for(let i=0;i<4;i++){
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${WN[i]}</td>
+    tr.innerHTML=`<td data-wlabel="${i}">${WN[i]}</td>
       <td><select data-map="${i}">${[0,1,2,3].map(c=>`<option value="${c}" ${w.map[i]===c?'selected':''}>${c}</option>`).join('')}</select></td>
       <td><input type="checkbox" data-im="${i}" ${w.invert_motor[i]?'checked':''}></td>
       <td><input type="checkbox" data-ie="${i}" ${w.invert_enc[i]?'checked':''}></td>
@@ -306,6 +323,7 @@ function buildWheelTable(){
       <td data-live="t" data-i="${i}">-</td><td data-live="r" data-i="${i}">-</td>`;
     tb.appendChild(tr);
   }
+  updateWheelLabels();
   tb.querySelectorAll('[data-test]').forEach(b=>{
     let iv=null;
     const go=()=>send({t:'test',wheel:+b.dataset.test,dir:+b.dataset.dir,raw:$('#rawTest').checked});
@@ -314,6 +332,7 @@ function buildWheelTable(){
     b.addEventListener('pointerup',stop); b.addEventListener('pointercancel',stop);
   });
 }
+$('#rawTest').onchange = () => { updateWheelLabels(); if (state) render(); };
 $('#saveWheels').onclick = async () => {
   const map=[...document.querySelectorAll('[data-map]')].map(s=>+s.value);
   if (new Set(map).size!==4){ showMsg('#wheelMsg','Kanal fisik harus berbeda untuk tiap roda (tiap angka 0–3 dipakai sekali).','bad'); return; }

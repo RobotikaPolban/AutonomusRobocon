@@ -62,11 +62,11 @@ Dokumen ini mendokumentasikan seluruh fungsi JavaScript, event handler interakti
 - **Lokasi:** [`index.html#L202-L254`](../jetson/static/index.html#L202-L254)
 - **Tanda tangan:** `function render()`
 - **Deskripsi:** Memperbarui seluruh tampilan UI setiap kali snapshot diterima (10 Hz):
-  - **Header Badges:** Status Due (`#bDue`), kamera (`#bCam`), watchdog link (`#bWd`), torsi/deteksi lengan (`#bArm`), dan tahap otonom (`#bAuto`).
+  - **Header Badges:** Status Due (`#bDue`), kamera (`#bCam`), watchdog link (`#bWd`), torsi/deteksi lengan (`#bArm`), tahap otonom (`#bAuto`), serta lencana peringatan `#bEnc` (muncul otomatis bersama kotak `#encFaultMsg` saat `f.enc_fault` aktif).
   - **Panel Otonom:** Tahap (`#aState`), durasi (`#aTime`), target lengan (`#aArm`), status tombol fisik pin 40/41 (`#aBtn`), dan kotak detail (`#aDetail`).
   - **Tombol E-Stop:** Menyesuaikan kelas visual `.on` dan label berdasarkan `f.phys_estop` / `f.estop`.
   - **Stream Video & Metrik Visi:** Menghubungkan `<img id="video">` ke `/video` saat `V.ready` (dan melepas `src` saat tidak siap), lalu menampilkan status deteksi, confidence, jarak, offset X, yaw, FPS, dan odometri robot (`x`, `y`, `θ`).
-  - **Tabel Roda & Servo Live:** Memperbarui kolom `ticks` & `rpm` pada `#wheelTable`, membangun/memperbarui 6 baris status servo (ID, sudut, beban, suhu, status OK/ERROR HW/tidak menjawab) di `#servoTable`, serta memunculkan pesan error di `#armIk` bila flag `f.ik_fail` aktif.
+  - **Tabel Roda & Servo Live:** Memperbarui kolom `ticks` & `rpm` pada `#wheelTable` (mengikuti indeks logis normal atau dipetakan balik ke kanal fisik saat `#rawTest` aktif), membangun/memperbarui 6 baris status servo (ID, sudut, beban, suhu, status OK/ERROR HW/tidak menjawab) di `#servoTable`, serta memunculkan pesan error di `#armIk` bila flag `f.ik_fail` aktif.
 
 ---
 
