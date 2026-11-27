@@ -29,13 +29,13 @@
 // Kanal fisik 0 = M1 di skematik
 #define PIN_M0_PWM   7     // M1_PWM (PWM7)
 #define PIN_M0_DIR   36    // M1_DIR
-#define PIN_M0_ENC_A 2     // EC_M1  (INT0/PWM2)
+#define PIN_M0_ENC_A 3     // EC_M2  (ditukar dgn M1 sesuai jalur encoder fisik)
 #define PIN_M0_ENC_B 255   // 255 = hanya 1 jalur encoder per motor
 
 // Kanal fisik 1 = M2 di skematik
 #define PIN_M1_PWM   6     // M2_PWM (PWM6)
 #define PIN_M1_DIR   35    // M2_DIR
-#define PIN_M1_ENC_A 3     // EC_M2  (INT1/PWM3)
+#define PIN_M1_ENC_A 2     // EC_M1  (ditukar dgn M0 sesuai jalur encoder fisik)
 #define PIN_M1_ENC_B 255
 
 // Kanal fisik 2 = M3 di skematik

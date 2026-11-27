@@ -149,24 +149,32 @@ static inline int clampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ?
 
 static int32_t wheelTicks(uint8_t i)
 {
-  int32_t v = g_encCount[g_cfg.map[i]];
+  uint8_t ch = g_cfg.map[i];
+  int32_t v = g_encCount[ch];
+  if (W_ENC_B_PIN[ch] == 255)
+    return v;
   return (g_cfg.invert_enc & (1 << i)) ? -v : v;
 }
 
+static void motorDrive(uint8_t ch, int physPwm, int signPwm)
+{
+  int p = clampI(physPwm, -PWM_LIMIT, PWM_LIMIT);
+  if (signPwm > 0) g_motorSign[ch] = +1;
+  else if (signPwm < 0) g_motorSign[ch] = -1;
+  g_motor[ch].setSpeed(p);
+}
 static void motorRaw(uint8_t ch, int pwm)
 {
-  int p = clampI(pwm, -PWM_LIMIT, PWM_LIMIT);
-  if (p > 0) g_motorSign[ch] = +1;
-  else if (p < 0) g_motorSign[ch] = -1;
-  g_motor[ch].setSpeed(p);
+  motorDrive(ch, pwm, pwm);
 }
 static void motorLogical(uint8_t i, int pwm)
 {
   pwm = clampI(pwm, -PWM_LIMIT, PWM_LIMIT);
   g_w[i].pwm = (int16_t)pwm;
-  if (g_cfg.invert_motor & (1 << i))
-    pwm = -pwm;
-  motorRaw(g_cfg.map[i], pwm);
+  uint8_t ch = g_cfg.map[i];
+  int phys = (g_cfg.invert_motor & (1 << i)) ? -pwm : pwm;
+  // Mode encoder 1-kanal: arah hitung mengikuti arah logis roda (pwm), bukan arah fisik (phys)
+  motorDrive(ch, phys, (W_ENC_B_PIN[ch] == 255) ? pwm : phys);
 }
 
 static void wheelsResetPid()
@@ -340,7 +348,7 @@ static void wheelsStep(float dt, bool halted)
     WheelState &w = g_w[i];
     w.target_w = tw[i];
     float out;
-    if (tw[i] == 0.0f && fabsf(w.omega) < 0.3f)
+    if (tw[i] == 0.0f)
     {
       w.integ = 0;
       w.prev_err = 0;
