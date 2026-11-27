@@ -61,21 +61,44 @@ class DueLink:
     # ------------------------------------------------------------ low level
     def _open(self):
         ser = serial.Serial(self.port, self.baud, timeout=0.05, write_timeout=0.2)
-        # Tunggu board keluar dari bootloader (penting untuk Arduino Mega yang auto-reset saat port dibuka).
-        # Jangan mengirim TX selama bootloader agar board tidak tertahan di mode bootloader.
-        deadline = time.time() + 2.5
-        while self._run and time.time() < deadline:
-            if ser.in_waiting > 0:
-                break
-            time.sleep(0.05)
+        try:
+            # Beri jeda 0.3 s agar pulsa DTR auto-reset (Arduino Mega) selesai, lalu
+            # buang sisa byte lama sebelum reset agar tidak salah mengira board sudah siap.
+            for _ in range(6):
+                if not self._run:
+                    ser.close()
+                    return
+                time.sleep(0.05)
+            ser.reset_input_buffer()
+
+            # Tunggu tanpa mengirim TX sampai Arduino selesai keluar dari bootloader
+            # dan mengirim frame telemetri valid pertama (maksimal 3.0 detik).
+            parser = P.FrameParser()
+            first_frames = []
+            deadline = time.time() + 3.0
+            while self._run and time.time() < deadline:
+                chunk = ser.read(256)
+                if chunk:
+                    first_frames = parser.feed(chunk)
+                    if first_frames:
+                        break
+        except Exception:
+            try:
+                ser.close()
+            except Exception:
+                pass
+            raise
         if not self._run:
             ser.close()
             return
         self._ser = ser
-        self._parser = P.FrameParser()
+        self._parser = parser
         self.connected = True
         log.info("Terhubung ke Due di %s", self.port)
         self.send_config()
+        for mtype, payload in first_frames:
+            self.rx_frames += 1
+            self._on_frame(mtype, payload)
 
     def _close(self):
         self.connected = False
@@ -95,8 +118,14 @@ class DueLink:
             try:
                 ser.write(frame)
                 return True
-            except (serial.SerialException, OSError):
+            except (serial.SerialException, OSError) as e:
+                log.warning("Gagal kirim ke Due (%s); menyambung ulang...", e)
                 self.connected = False
+                try:
+                    ser.close()
+                except Exception:
+                    pass
+                self._ser = None
                 return False
 
     def _rx_loop(self):
@@ -109,9 +138,12 @@ class DueLink:
                     log.debug("Gagal membuka %s: %s", self.port, e)
                     time.sleep(1.0)
                     continue
+                if self._ser is None:
+                    continue
+            ser = self._ser
             try:
-                data = self._ser.read(256)
-            except (serial.SerialException, OSError, AttributeError):
+                data = ser.read(256)
+            except (serial.SerialException, OSError, AttributeError, TypeError):
                 log.warning("Koneksi ke Due terputus")
                 self._close()
                 time.sleep(0.5)
